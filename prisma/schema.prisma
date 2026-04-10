@@ -1,0 +1,69 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// 核心角色枚举
+enum Role {
+  SECRETARY
+  TUTOR
+  STUDENT
+}
+
+// 文档情境类型
+enum DocType {
+  TEACHER
+  SCENE_1
+  SCENE_2
+  SCENE_3
+  SCENE_4
+}
+
+model User {
+  id        String   @id @default(cuid())
+  username  String   @unique  // 学号/工号
+  password  String            // 经 bcrypt hash 处理的密码
+  role      Role
+  name      String            // 真实姓名
+  groupNo   Int?              // 所属组号。秘书一般为 null，Tutor 和 Student 需绑定组号
+  className String?           // 班级 (主要供学生使用)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model PblCase {
+  id          String   @id @default(cuid())
+  title       String   // 案例名称
+  description String?
+  documents   Document[]
+  pushes      PushRecord[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Document {
+  id        String   @id @default(cuid())
+  caseId    String
+  case      PblCase  @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  type      DocType  // TEACHER, SCENE_1 等五种
+  fileUrl   String   // COS 返回的文件直链
+  fileName  String   // 原始文件名
+  createdAt DateTime @default(now())
+}
+
+model PushRecord {
+  id        String   @id @default(cuid())
+  caseId    String
+  case      PblCase  @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  groupNo   Int      // 推送发生的目标组号
+  type      DocType  // 推送了哪个情境（只应是 SCENE__）
+  pushedBy  String   // 操作推送的 Tutor username
+  pushedAt  DateTime @default(now())
+
+  // 双重保险：同一个组的同一个案例的同一个情境只能推送一次
+  @@unique([caseId, groupNo, type]) 
+}
